@@ -90,7 +90,7 @@ put() { mcopy -o -i "$D$F" "$T/$1" "::/$2"; }
 boot() {
   local extra=()
   # QEMU's U-Boot scans the drive added last first, so the Green disk comes last.
-  [ -z "${OTHER:-}" ] || extra=(-drive "if=none,id=o,format=raw,file=$OTHER" -device virtio-blk-device,drive=o)
+  [ -z "${OTHER:-}" ] || extra=(-drive "if=none,id=o,format=raw,file=$OTHER" -device "virtio-blk-device,drive=o")
   timeout 60 qemu-system-aarch64 -M virt -cpu cortex-a57 -m 1G -bios "$UBOOT" -nographic -no-reboot -nic none \
     "${extra[@]}" -drive "if=none,id=d,format=raw,file=$D" -device virtio-blk-device,drive=d < /dev/null 2>&1 | tr -d '\r' > "$D.log" || true
 }
