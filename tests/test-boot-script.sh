@@ -55,7 +55,10 @@ dd if="$T/p2" of="$img" bs=512 seek=$P2 conv=notrunc status=none
 dd if="$T/p3" of="$img" bs=512 seek=$P3 conv=notrunc status=none
 
 head -c 1M /dev/urandom > "$T/u-boot-rockchip.bin"
-bash "$HERE/../image/build-green-image.sh" "$img" "$T/u-boot-rockchip.bin" "$T/green.img"
+# QEMU's U-Boot has no fdt_addr_r (the Green's does, in rk3568_common.h). Set it in a copy only.
+cp -r "$HERE/../image" "$T/image"
+{ echo 'setenv fdt_addr_r 0x43f00000'; cat "$HERE/../image/boot.cmd"; } > "$T/image/boot.cmd"
+bash "$T/image/build-green-image.sh" "$img" "$T/u-boot-rockchip.bin" "$T/green.img"
 uuid() { sgdisk -i "$1" "$T/green.img" | awk '/Partition unique GUID/ {print tolower($4)}'; }
 UUID_A=$(uuid 4); UUID_B=$(uuid 5)
 
