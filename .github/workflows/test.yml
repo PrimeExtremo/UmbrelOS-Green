@@ -1,0 +1,39 @@
+name: test
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  boot-script:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-arm u-boot-qemu u-boot-tools device-tree-compiler gdisk mtools dosfstools
+      - name: Boot the image in QEMU and check slot selection
+        run: bash tests/test-boot-script.sh
+  scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends busybox shellcheck
+      - run: shellcheck -S warning device/* image/*.sh installer/*.sh installer/umbrel-flash umbrel-patch/*.sh tests/*.sh
+      - name: eMMC flash script against stand-in files
+        run: bash installer/test-umbrel-flash.sh
+      - name: Umbrel patch applies to 2.0.0 and 2.1.1
+        run: |
+          for tag in 2.0.0 2.1.1; do
+            git clone -q --depth 1 --branch "$tag" https://github.com/getumbrel/umbrel "/tmp/umbrel-$tag"
+            git -C "/tmp/umbrel-$tag" apply --check "$PWD/umbrel-patch/umbrel-green-experimental.patch"
+          done
+      - name: U-Boot eMMC fix applies to Nabu Casa's installer
+        run: |
+          git clone -q --depth 1 https://github.com/NabuCasa/buildroot-installer /tmp/nabu
+          bash image/add-uboot-emmc-fix.sh /tmp/nabu
+          rev=$(sed -n 's/^BR2_TARGET_UBOOT_CUSTOM_REPO_VERSION="\(.*\)"/\1/p' /tmp/nabu/buildroot-external/configs/green_installer_defconfig)
+          git clone -q --depth 1 --branch "$rev" https://github.com/u-boot/u-boot /tmp/u-boot
+          cd /tmp/u-boot && for p in /tmp/nabu/buildroot-external/board/nabucasa/green/patches/uboot/*.patch; do patch -p1 -s < "$p"; done
+          grep SPL_MMC_HS200_SUPPORT=y configs/green_defconfig

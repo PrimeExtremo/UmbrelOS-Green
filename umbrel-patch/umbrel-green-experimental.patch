@@ -44,9 +44,12 @@ new file mode 100755
 index 0000000..8c9e5b0
 --- /dev/null
 +++ b/packages/os/rugix/recipes/setup-green/steps/00-install.sh
-@@ -0,0 +1,10 @@
+@@ -0,0 +1,13 @@
 +#!/bin/bash
 +set -euo pipefail
++# Update guard and Green updater (copied in by build-green-bundle.sh).
++if [ -f "${RECIPE_DIR}/files/rugix-ctrl-guard" ]; then install -D -m 755 "${RECIPE_DIR}/files/rugix-ctrl-guard" /usr/local/sbin/rugix-ctrl; fi
++if [ -f "${RECIPE_DIR}/files/green-update" ]; then install -D -m 755 "${RECIPE_DIR}/files/green-update" /usr/local/sbin/green-update; fi
 +mkdir -p "${RUGIX_LAYER_DIR}/firmware" "${RUGIX_LAYER_DIR}/roots/config/rockchip"
 +install -m 644 "${RECIPE_DIR}/files/u-boot-rockchip.bin" "${RUGIX_LAYER_DIR}/firmware/"
 +install -m 644 "${RECIPE_DIR}/files/rk3566-ha-green.dtb" "${RUGIX_LAYER_DIR}/roots/config/rockchip/"
