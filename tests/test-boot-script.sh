@@ -63,7 +63,7 @@ UUID_A=$(uuid 4); UUID_B=$(uuid 5)
 F="@@$((P1 * 512))"
 put() { mcopy -o -i "$D$F" "$T/$1" "::/$2"; }
 boot() {
-  timeout 60 qemu-system-aarch64 -M virt -cpu cortex-a57 -m 1G -bios "$UBOOT" -nographic -no-reboot \
+  timeout 60 qemu-system-aarch64 -M virt -cpu cortex-a57 -m 1G -bios "$UBOOT" -nographic -no-reboot -nic none \
     -drive "if=none,id=d,format=raw,file=$D" -device virtio-blk-device,drive=d < /dev/null 2>&1 | tr -d '\r' > "$D.log" || true
 }
 want() { # expected slot (A, B or RESET), description
