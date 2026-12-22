@@ -51,22 +51,27 @@ No disk images are included. UmbrelOS is under the [PolyForm Noncommercial Licen
 
 These steps produce the new, hardware-untested build. For the build tested in October 2026, use commit `2bc6f51`.
 
-Linux (or WSL2) with Docker, Buildroot prerequisites, `sgdisk`, `mtools`, `device-tree-compiler` and `u-boot-tools`.
+Linux (or WSL2) with Docker, Buildroot prerequisites, `sgdisk`, `mtools`, `device-tree-compiler`, `u-boot-tools` and `gcc-aarch64-linux-gnu`. Run the commands from this repository's folder.
 
 1. **Nabu U-Boot and installer**: clone [NabuCasa/buildroot-installer](https://github.com/NabuCasa/buildroot-installer), add the eMMC fix, and build it once:
    ```bash
+   git clone https://github.com/NabuCasa/buildroot-installer
    bash image/add-uboot-emmc-fix.sh buildroot-installer
    make -C buildroot-installer green_installer
    ```
    This produces `output/green_installer/images/u-boot-rockchip.bin`.
-2. **UmbrelOS for the Green**: build the device tree with `scripts/experimental-green/build-green-dtb.sh` from the patch, then:
+2. **UmbrelOS for the Green**: build the device tree, then the image and bundle from a clean Umbrel checkout. The script applies the patch itself:
    ```bash
-   bash umbrel-patch/build-green-bundle.sh 2.0.0 umbrel u-boot-rockchip.bin rk3566-ha-green.dtb
+   bash image/build-green-dtb.sh rk3566-ha-green.dtb
+   git clone https://github.com/getumbrel/umbrel
+   bash umbrel-patch/build-green-bundle.sh 2.0.0 umbrel \
+     buildroot-installer/output/green_installer/images/u-boot-rockchip.bin rk3566-ha-green.dtb
    ```
    This writes `umbrelos-green-base.img` and the update bundle to `umbrel/packages/os/build`.
 3. **Green image**:
    ```bash
-   bash image/build-green-image.sh umbrelos-green-base.img u-boot-rockchip.bin umbrelos-green.img
+   bash image/build-green-image.sh umbrel/packages/os/build/umbrelos-green-base.img \
+     buildroot-installer/output/green_installer/images/u-boot-rockchip.bin umbrelos-green.img
    ```
 4. **Installer**: put the SHA-256 printed in step 3 into `UMBREL_IMAGE_SHA256` in `installer/umbrel-flash`, and its size in MiB (rounded up) into `UMBREL_IMAGE_MIB`. Run `installer/apply-overlay.sh <buildroot-installer checkout>`. It copies `umbrel-flash` and the autostart unit into the installer overlay and rebuilds. Run `installer/test-umbrel-flash.sh` to test the flash script.
 

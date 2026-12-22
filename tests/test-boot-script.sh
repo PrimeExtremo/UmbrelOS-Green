@@ -59,6 +59,28 @@ head -c 1M /dev/urandom > "$T/u-boot-rockchip.bin"
 cp -r "$HERE/../image" "$T/image"
 { echo 'setenv fdt_addr_r 0x43f00000'; cat "$HERE/../image/boot.cmd"; } > "$T/image/boot.cmd"
 bash "$T/image/build-green-image.sh" "$img" "$T/u-boot-rockchip.bin" "$T/green.img"
+# The U-Boot area ends where the FAT partition starts: an exact fit is fine, one byte more is not.
+max=$(( (P1 - 64) * 512 ))
+truncate -s $max "$T/fit.bin"; truncate -s $((max + 1)) "$T/big.bin"
+bash "$T/image/build-green-image.sh" "$img" "$T/fit.bin" "$T/fit.img" >/dev/null
+echo "PASS largest U-Boot that fits is accepted"
+if bash "$T/image/build-green-image.sh" "$img" "$T/big.bin" "$T/big.img" > "$T/big.log" 2>&1 || ! grep -q "does not fit" "$T/big.log"; then
+  echo "FAIL U-Boot one byte too large is not refused"; exit 1
+fi
+echo "PASS U-Boot one byte too large is refused"
+
+# Damaged env files, and a second bootable disk for the case where the Green disk can't boot.
+head -c 1024 /dev/urandom > "$T/bad-garbage"; head -c 1024 /dev/zero > "$T/bad-zeros"
+envblk rugpi_bootpart=7 > "$T/bad-value"; : > "$T/bad-empty"
+head -c 109 "$T/B" > "$T/bad-truncated" # ends in "rugpi_bootpart=", just before the value
+[ "$(tail -c 15 "$T/bad-truncated")" = "rugpi_bootpart=" ]
+printf 'echo OTHER-DEVICE\npoweroff\n' > "$T/other.cmd"
+mkimage -A arm64 -T script -C none -d "$T/other.cmd" "$T/other.scr" >/dev/null
+truncate -s 64M "$T/other-fs"; mkfs.vfat -F 32 "$T/other-fs" >/dev/null
+mcopy -i "$T/other-fs" "$T/other.scr" ::/boot.scr
+truncate -s 80M "$T/other.img"; sgdisk -n 1:2048:+64M -t 1:EF00 "$T/other.img" >/dev/null
+dd if="$T/other-fs" of="$T/other.img" bs=512 seek=2048 conv=notrunc status=none
+
 uuid() { sgdisk -i "$1" "$T/green.img" | awk '/Partition unique GUID/ {print tolower($4)}'; }
 UUID_A=$(uuid 4); UUID_B=$(uuid 5)
 
@@ -66,15 +88,19 @@ UUID_A=$(uuid 4); UUID_B=$(uuid 5)
 F="@@$((P1 * 512))"
 put() { mcopy -o -i "$D$F" "$T/$1" "::/$2"; }
 boot() {
+  local extra=()
+  # QEMU's U-Boot scans the drive added last first, so the Green disk comes last.
+  [ -z "${OTHER:-}" ] || extra=(-drive "if=none,id=o,format=raw,file=$OTHER" -device virtio-blk-device,drive=o)
   timeout 60 qemu-system-aarch64 -M virt -cpu cortex-a57 -m 1G -bios "$UBOOT" -nographic -no-reboot -nic none \
-    -drive "if=none,id=d,format=raw,file=$D" -device virtio-blk-device,drive=d < /dev/null 2>&1 | tr -d '\r' > "$D.log" || true
+    "${extra[@]}" -drive "if=none,id=d,format=raw,file=$D" -device virtio-blk-device,drive=d < /dev/null 2>&1 | tr -d '\r' > "$D.log" || true
 }
-want() { # expected slot (A, B or RESET), description
+want() { # expected slot (A, B, RESET or RETURN), description
   local ok=0
   case $1 in
     A) grep -q '^KERNEL-A$' "$D.log" && grep -q "partition 2, root partition 4 ($UUID_A)" "$D.log" && ok=1 ;;
     B) grep -q '^KERNEL-B$' "$D.log" && grep -q "partition 3, root partition 5 ($UUID_B)" "$D.log" && ok=1 ;;
-    RESET) grep -q 'boot failed, resetting' "$D.log" && ! grep -q '^KERNEL-' "$D.log" && ok=1 ;;
+    RESET) grep -q 'spare slot failed, resetting' "$D.log" && ! grep -q '^KERNEL-' "$D.log" && ok=1 ;;
+    RETURN) grep -q 'committed slot failed, returning' "$D.log" && ! grep -q '^KERNEL-\|resetting to' "$D.log" && ok=1 ;;
   esac
   if [ $ok = 1 ]; then echo "PASS $2"; else echo "FAIL $2"; tail -40 "$D.log"; return 1; fi
 }
@@ -94,7 +120,20 @@ case_broken()    { dd if="$T/p3-broken" of="$D" bs=512 seek=$P3 conv=notrunc sta
                    put true rugpi/boot_spare.grubenv; boot; want RESET "spare slot without a kernel: resets"; flag false
                    boot; want A "  and then boots the committed slot"; }
 
-cases="default committed update reverse secondary noenv noclear broken"
+# Damaged primary while B is committed: the secondary copy must win.
+damaged() { put "$1" rugpi/primary.grubenv; put B rugpi/secondary.grubenv; boot; want B "$2"; }
+case_garbage()   { damaged bad-garbage "primary env is random bytes: secondary is used"; }
+case_zeros()     { damaged bad-zeros "primary env is all zeros: secondary is used"; }
+case_value()     { damaged bad-value "primary env has an impossible slot: secondary is used"; }
+case_truncated() { damaged bad-truncated "primary env is cut off: secondary is used"; }
+case_empty()     { damaged bad-empty "primary env is empty: secondary is used"; }
+case_badspare()  { put B rugpi/primary.grubenv; put bad-garbage rugpi/boot_spare.grubenv; boot; want B "spare flag file is random bytes: committed slot"; }
+case_dead()      { dd if="$T/p3-broken" of="$D" bs=512 seek=$P2 conv=notrunc status=none
+                   OTHER=$T/other.img; boot; want RETURN "committed slot without a kernel: no reset loop"
+                   if grep -A99 'committed slot failed' "$D.log" | grep -q '^OTHER-DEVICE'; then echo "PASS   and U-Boot boots the next device"
+                   else echo "FAIL   U-Boot did not try the next device"; tail -30 "$D.log"; return 1; fi; }
+
+cases="default committed update reverse secondary noenv noclear broken garbage zeros value truncated empty badspare dead"
 run_case() { set -e; D=$T/$1.img; cp "$T/green.img" "$D"; "case_$1"; }
 declare -A pid
 for c in $cases; do run_case "$c" > "$T/$c.out" 2>&1 & pid[$c]=$!; done

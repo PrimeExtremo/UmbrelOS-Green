@@ -14,6 +14,17 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends qemu-system-arm u-boot-qemu u-boot-tools device-tree-compiler gdisk mtools dosfstools
       - name: Boot the image in QEMU and check slot selection
         run: bash tests/test-boot-script.sh
+  device-tree:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu flex bison bc device-tree-compiler
+      - run: image/build-green-dtb.sh /tmp/green.dtb
+      - name: It has what the other scripts look for
+        run: |
+          fdtget /tmp/green.dtb / compatible | grep ha-green
+          fdtget -p /tmp/green.dtb /mmc@fe2b0000 | grep sd-uhs-sdr104
   scripts:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -22,7 +33,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends busybox shellcheck
       - run: shellcheck -S warning device/* image/*.sh installer/*.sh installer/umbrel-flash umbrel-patch/*.sh tests/*.sh
       - name: eMMC flash script against stand-in files
-        run: bash installer/test-umbrel-flash.sh
+        run: installer/test-umbrel-flash.sh
       - name: Umbrel patch applies to 2.0.0 and 2.1.1
         run: |
           for tag in 2.0.0 2.1.1; do

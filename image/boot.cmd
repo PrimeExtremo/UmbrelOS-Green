@@ -17,26 +17,38 @@ if test -z "${cfgpart}"; then setenv cfgpart 1; fi
 # Scratch buffer for env files; the kernel is loaded here later, after they are parsed.
 setenv envaddr ${kernel_addr_r}
 echo "Green: boot device ${devtype} ${devnum}"
-setenv rugpi_bootpart 2
-setenv rugpi_boot_spare false
 
 # GRUB env blocks are plain text; lines starting with '#' (header and padding) are skipped.
+# Only the named variable is imported, so a damaged file can't change anything else. The
+# secondary copy is used whenever the primary doesn't give a valid slot, not just when missing.
+setenv rugpi_bootpart
 if load ${devtype} ${devnum}:${cfgpart} ${envaddr} rugpi/primary.grubenv; then
-  env import -t ${envaddr} ${filesize}
-elif load ${devtype} ${devnum}:${cfgpart} ${envaddr} rugpi/secondary.grubenv; then
-  env import -t ${envaddr} ${filesize}
+  env import -t ${envaddr} ${filesize} rugpi_bootpart
 fi
-if test "${rugpi_bootpart}" != "3"; then setenv rugpi_bootpart 2; fi
+if test "${rugpi_bootpart}" != "2" && test "${rugpi_bootpart}" != "3"; then
+  echo "Green: primary.grubenv is missing or damaged, trying secondary.grubenv"
+  setenv rugpi_bootpart
+  if load ${devtype} ${devnum}:${cfgpart} ${envaddr} rugpi/secondary.grubenv; then
+    env import -t ${envaddr} ${filesize} rugpi_bootpart
+  fi
+fi
+if test "${rugpi_bootpart}" != "2" && test "${rugpi_bootpart}" != "3"; then
+  echo "Green: no valid committed slot found, using A"
+  setenv rugpi_bootpart 2
+fi
 
+setenv rugpi_boot_spare false
 if load ${devtype} ${devnum}:${cfgpart} ${envaddr} rugpi/boot_spare.grubenv; then
-  env import -t ${envaddr} ${filesize}
+  env import -t ${envaddr} ${filesize} rugpi_boot_spare
 fi
 
+setenv trying_spare false
 setenv bootpart ${rugpi_bootpart}
 if test "${rugpi_boot_spare}" = "true"; then
   # One try only: write the prebuilt "false" block back before booting the spare slot.
   if load ${devtype} ${devnum}:${cfgpart} ${envaddr} green/boot_spare.false; then
     if fatwrite ${devtype} ${devnum}:${cfgpart} ${envaddr} rugpi/boot_spare.grubenv ${filesize}; then
+      setenv trying_spare true
       if test "${rugpi_bootpart}" = "2"; then setenv bootpart 3; else setenv bootpart 2; fi
     else
       echo "Green: cannot clear the spare flag; staying on the committed slot"
@@ -56,8 +68,12 @@ if load ${devtype} ${devnum}:${cfgpart} ${fdt_addr_r} rockchip/rk3566-ha-green.d
   booti ${kernel_addr_r} ${ramdisk_addr_r}:${initrd_size} ${fdt_addr_r}
 fi
 
-# Only reached if a file is missing or booti refuses the kernel. The spare flag is already
-# cleared, so a reset goes back to the committed slot instead of waiting for a power cycle.
-echo "Green: boot failed, resetting"
-sleep 5
-reset
+# Only reached if a file is missing or booti refuses the kernel.
+if test "${trying_spare}" = "true"; then
+  # The spare flag is already cleared, so a reset goes back to the committed slot.
+  echo "Green: spare slot failed, resetting to the committed slot"
+  sleep 5
+  reset
+fi
+# A reset would only repeat this forever. Ending the script lets U-Boot try the next device.
+echo "Green: committed slot failed, returning to U-Boot"

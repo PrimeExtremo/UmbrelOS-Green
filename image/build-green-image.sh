@@ -30,7 +30,7 @@ P1="@@$((P1_SECTOR * 512))"
 cp "$SRC" "$OUT"
 
 # 1. Bootloader
-[ "$(( $(stat -c %s "$UB") / 512 + 64 ))" -le "$P1_SECTOR" ] || { echo "U-Boot does not fit before partition 1"; exit 1; }
+[ "$(stat -c %s "$UB")" -le "$(( (P1_SECTOR - 64) * 512 ))" ] || { echo "U-Boot does not fit before partition 1"; exit 1; }
 dd if=/dev/zero of="$OUT" bs=512 seek=64 count=$((P1_SECTOR - 64)) conv=notrunc status=none
 dd if="$UB" of="$OUT" bs=512 seek=64 conv=notrunc status=none
 

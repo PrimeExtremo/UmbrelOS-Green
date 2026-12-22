@@ -13,8 +13,8 @@ Sources: Umbrel 2.0.0 (`9298257b`) and 2.1.1 (`c5b9bff`), Rugix v1.2.1-dev.1 and
 - **The Update button would install the wrong architecture.** Umbrel's 2.1.1 update script picks a bundle from the Rugix boot flow. The Green reports `grub`, which the script maps to `umbrelos-amd64.update`. On the October build that fills slot B with amd64 files, restarts, and comes back on 2.0.0 (if the restart works).
 - **The first draft of `green-update` could not have worked.** It passed `--verify-bundle`. The option is `--bundle-hash` in both Rugix versions.
 - **The installer's U-Boot probably can't clear the one-try flag.** `boot.cmd` must write to the eMMC before it tries the spare slot. Home Assistant OS found that U-Boot's eMMC writes [fail on the Green](https://github.com/home-assistant/operating-system/pull/3412) in DDR52 mode, and disabled that mode. The buildroot-installer patches still enable it. The missing patch applies cleanly there; `image/add-uboot-emmc-fix.sh` adds it.
-- **A spare slot with missing files would have hung.** `boot.cmd` stopped at `boot failed`. It now resets, which returns to the committed slot.
-- **The slot logic works in QEMU.** `tests/test-boot-script.sh` builds a stand-in image with `build-green-image.sh` and boots it: committed A and B, one try of the spare slot, rollback, missing env files, a flag that can't be cleared, and a spare slot without a kernel.
+- **A spare slot with missing files would have hung.** `boot.cmd` stopped at `boot failed`. It now resets, which returns to the committed slot. If the committed slot itself fails, the script hands control back to U-Boot, which tries the next device.
+- **The slot logic works in QEMU.** `tests/test-boot-script.sh` builds a stand-in image with `build-green-image.sh` and boots it: committed A and B, one try of the spare slot, rollback, missing or damaged env files, a flag that can't be cleared, and slots without a kernel.
 - **2.1.1 keeps what `boot.cmd` relies on:** the same partition order and the same env files. The Green patch still applies to it.
 
 ### Hypotheses
