@@ -1,15 +1,15 @@
 $ErrorActionPreference = 'Stop'
 # Writes the UmbrelOS image into a fixed region of the SD card, 1 GiB in, after the
 # installer. Does NOT clear the card: the installer must already be on it.
-$ExpectedUniqueId = 'USBSTOR\DISK&VEN_GENERIC&PROD_MASSSTORAGECLASS&REV_1539\000000001539&1:PrimePC'
+$ExpectedUniqueId = 'EDIT-ME'  # UniqueId from Get-Disk for your card reader; nothing is written until it matches
 $ExpectedSize = 63281561600L
-$ImagePath = 'C:\Users\jener\Documents\Codex\2026-10-22\i-x20\outputs\umbrelos-2.0.0-green-emmc.img'
+$ImagePath = Join-Path $PSScriptRoot 'umbrelos-2.0.0-green-emmc.img'
 $ImageHash = '447ec4c8576773e7ca6b17b8c03dcd281ab43de0e5b4efc2bf318566f683eb04'
-$InstallerPath = 'C:\Users\jener\Documents\Codex\2026-10-22\i-x20\outputs\green-umbrel-installer.img'
+$InstallerPath = Join-Path $PSScriptRoot 'green-umbrel-installer.img'
 $InstallerHash = '5020bc449b889f9f9041ca14d5a355159db5ff18bf65e790504d10f174010f54'
 $OffsetBytes = 1073741824L
-$ResultPath = 'C:\Users\jener\Documents\Codex\2026-10-22\i-x20\work\umbrel-region-result.json'
-$LogPath = 'C:\Users\jener\Documents\Codex\2026-10-22\i-x20\work\umbrel-region.log'
+$ResultPath = Join-Path $PSScriptRoot 'umbrel-region-result.json'
+$LogPath = Join-Path $PSScriptRoot 'umbrel-region.log'
 
 Add-Type -TypeDefinition @'
 using System;
