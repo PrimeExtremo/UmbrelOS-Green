@@ -2,26 +2,29 @@
 
 [![test](https://github.com/PrimeExtremo/UmbrelOS-Green/actions/workflows/test.yml/badge.svg)](https://github.com/PrimeExtremo/UmbrelOS-Green/actions/workflows/test.yml)
 
-Scripts and notes for running **UmbrelOS 2.0** on a **Home Assistant Green** (Rockchip RK3566, 4 GB RAM, 32 GB eMMC), installed on the internal eMMC so no SD card is needed.
+Scripts and notes for running **UmbrelOS 2.0**, a home server system, on a **Home Assistant Green**, a small home automation box (Rockchip RK3566, 4 GB RAM, 32 GB internal storage). It installs on the internal storage, so no SD card is needed afterwards.
 
-This is a community project. It is not affiliated with Umbrel or Nabu Casa. Use at your own risk.
+**This is an unofficial, experimental project.** It is not made or supported by Umbrel, Nabu Casa or Home Assistant. Use it at your own risk. There is nothing ready to download: you build the image yourself.
 
 > **Installing erases Home Assistant from the Green.** Make a Home Assistant backup first if you want to keep your setup.
 > The Green can always be returned to Home Assistant with Nabu Casa's official microSD installer. The Green boots from microSD before eMMC, so a broken eMMC install is recoverable.
 
-## Status
+## What works and what doesn't
 
 Tested on one Green (October 2026):
 
-- UmbrelOS boots from the internal eMMC with no SD card and the web UI works at `http://umbrel.local`.
-- Known issue from earlier testing: **Restart** in the Umbrel UI may leave the box unreachable. Unplug power for 15 seconds and plug it back in. The cause isn't known yet.
-- **Do not press Update in the Umbrel UI.** The tested build always boots the same system slot, so an update can't take effect, and Umbrel's updater would pick its amd64 files.
+| | |
+|---|---|
+| Starting from internal storage, no SD card | Works |
+| Umbrel's web page at `http://umbrel.local` | Works |
+| Restarting from the Umbrel page | **Unreliable.** The box may not come back. Unplug it for 15 seconds, then plug it in again. The cause isn't known yet. |
+| Updating from the Umbrel page | **Doesn't work. Don't press Update.** The tested build always starts the same system copy, and Umbrel's updater would pick files for a different processor. |
 
 Written since then, and **not yet tested on a Green**:
 
-- an A/B boot script (`image/boot.cmd`) that follows the slot the updater selects and rolls back if the new one doesn't start. Its slot logic passes in QEMU;
-- a U-Boot fix from Home Assistant OS that the boot script needs in order to write to the eMMC;
-- a guard that blocks Umbrel's own update files, and `green-update`, which installs bundles built for the Green. No bundles have been published.
+- a start-up script (`image/boot.cmd`) that switches between two system copies (A/B) and goes back if the new one doesn't start. Its logic passes in an emulator (QEMU);
+- a U-Boot fix from Home Assistant OS that the script needs in order to write to the internal storage (eMMC);
+- a guard that blocks Umbrel's own update files, and `green-update`, which installs updates built for the Green. No updates have been published.
 
 What is proven and what is a guess: [docs/RESTART-AND-UPDATES.md](docs/RESTART-AND-UPDATES.md). Hardware test plan: [docs/TESTING-UPDATES.md](docs/TESTING-UPDATES.md).
 
@@ -41,11 +44,11 @@ What is proven and what is a guess: [docs/RESTART-AND-UPDATES.md](docs/RESTART-A
 - `image/build-green-image.sh` — turns that UmbrelOS image into a Green image (bootloader, A/B boot script from `image/boot.cmd`, `gpt`, device tree).
 - `device/` — `green-update` and the update guard, built into the image by the patch.
 - `installer/` — eMMC installer built on Nabu Casa's buildroot-installer. `umbrel-flash` replaces `haos-flash`: it reads the UmbrelOS image from a raw region 1 GiB into the SD card, checks its SHA-256, writes it to the eMMC, reads the eMMC back, then powers off. `test-umbrel-flash.sh` tests it on a PC.
-- `windows/` — guarded PowerShell writers used to put the installer and the image on the SD card. They refuse to run unless the disk matches a hard-coded USB card ID, size and path: **edit those values for your own card reader before use.**
+- `windows/` — guarded PowerShell writers used to put the installer and the image on the SD card. They refuse to run unless the disk matches a hard-coded USB card ID, size and path: **edit those values for your own card reader before use.** They look for the image files in their own folder.
 - `tests/` — boots a stand-in image in QEMU to check the slot logic. Runs on every pull request.
 - `docs/` — investigation notes, hardware test plan and licensing notes.
 
-No disk images are included. UmbrelOS is under the [PolyForm Noncommercial License](https://polyformproject.org/licenses/noncommercial/1.0.0), so build the image yourself, for noncommercial use.
+No disk images, U-Boot files or device tree files are included. The build steps below show where they come from. UmbrelOS is under the [PolyForm Noncommercial License](https://polyformproject.org/licenses/noncommercial/1.0.0), so build the image yourself, for noncommercial use.
 
 ## Build
 
@@ -90,6 +93,10 @@ The Green image also boots straight from microSD (write it at offset 0). That ru
 ## Back to Home Assistant
 
 Write Nabu Casa's official Green installer (from the [buildroot-installer releases](https://github.com/NabuCasa/buildroot-installer/releases)) to a microSD card and boot from it. It reinstalls Home Assistant OS on the eMMC.
+
+## Related project
+
+[JenerOS](https://github.com/PrimeExtremo/JenerOS) for the Green is a separate project with its own code. Nothing here is needed for it.
 
 ## License
 
