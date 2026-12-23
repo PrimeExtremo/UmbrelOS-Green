@@ -1,0 +1,32 @@
+#!/bin/bash
+# Updates UmbrelOS on the Home Assistant Green from this port's GitHub releases.
+# Usage: sudo green-update [tag]   (default: latest release)
+#
+# Each release publishes:
+#   umbrelos-green.update        Rugix bundle built from the matching Umbrel release tag
+#   umbrelos-green.update.hash   bundle hash printed by `rugix-bundler hash`
+# rugix-ctrl checks the bundle against that hash while it streams it into the spare slot.
+# The device then reboots into the new slot once; it is committed only after a successful
+# boot, otherwise the next boot returns to the old slot.
+# Not yet tested on hardware. See TESTING-UPDATES.md.
+set -euo pipefail
+REPO="PrimeExtremo/UmbrelOS-Green"
+tag="${1:-}"
+
+[ "$(id -u)" = 0 ] || { echo "Run as root (sudo green-update)."; exit 1; }
+[ "$(uname -m)" = aarch64 ] || { echo "Not an ARM64 system."; exit 1; }
+tr -d '\0' < /proc/device-tree/compatible | grep -q 'ha-green' || { echo "Not a Home Assistant Green."; exit 1; }
+
+if [ -z "$tag" ]; then
+  tag=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | jq -r .tag_name)
+fi
+[[ "$tag" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "Bad release tag: $tag"; exit 1; }
+base="https://github.com/$REPO/releases/download/$tag"
+
+hash=$(curl -fsSL "$base/umbrelos-green.update.hash" | tr -d '[:space:]')
+[ -n "$hash" ] || { echo "Release $tag has no bundle hash."; exit 1; }
+
+echo "Installing $tag (bundle hash $hash)"
+/usr/bin/rugix-ctrl update install --bundle-hash "$hash" --reboot set "$base/umbrelos-green.update"
+echo "Installed into the spare slot. Rebooting to try it."
+systemctl reboot

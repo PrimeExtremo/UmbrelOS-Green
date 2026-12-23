@@ -1,10 +1,10 @@
 $ErrorActionPreference = 'Stop'
-$ExpectedUniqueId = 'USBSTOR\DISK&VEN_GENERIC&PROD_MASSSTORAGECLASS&REV_1539\000000001539&1:PrimePC'
+$ExpectedUniqueId = 'EDIT-ME'  # UniqueId from Get-Disk for your card reader; nothing is written until it matches
 $ExpectedSize = 63281561600L
-$ImagePath = 'C:\Users\jener\Documents\Codex\2026-10-22\i-x20\outputs\green-umbrel-installer.img'
+$ImagePath = Join-Path $PSScriptRoot 'green-umbrel-installer.img'
 $ExpectedHash = '5020bc449b889f9f9041ca14d5a355159db5ff18bf65e790504d10f174010f54'
-$ResultPath = 'C:\Users\jener\Documents\Codex\2026-10-22\i-x20\work\sd-write-umbrel-installer-result.json'
-$LogPath = 'C:\Users\jener\Documents\Codex\2026-10-22\i-x20\work\sd-write-umbrel-installer.log'
+$ResultPath = Join-Path $PSScriptRoot 'sd-write-umbrel-installer-result.json'
+$LogPath = Join-Path $PSScriptRoot 'sd-write-umbrel-installer.log'
 
 Add-Type -TypeDefinition @'
 using System;

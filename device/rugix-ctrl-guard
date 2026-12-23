@@ -1,0 +1,12 @@
+#!/bin/sh
+# Installed as /usr/local/sbin/rugix-ctrl, which comes before /usr/bin in PATH.
+# Umbrel's update script picks a bundle from the Rugix boot flow. The Green reports "grub", so
+# the stock updater would download the amd64 bundle. Refuse official bundles here; the Green
+# gets ARM64 bundles built for it, installed with green-update.
+case " $* " in
+  *" update install "*download.umbrel.com*)
+    echo 'umbrel-update: {"error": "This Home Assistant Green port cannot use the official update. Run green-update over SSH."}'
+    echo "Refusing official Umbrel bundle on the Home Assistant Green port; use green-update." >&2
+    exit 1 ;;
+esac
+exec /usr/bin/rugix-ctrl "$@"

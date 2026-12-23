@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs umbrel-flash against small stand-in files: 2 MiB offset, 3 MiB image.
 set -u
-U=/mnt/c/Users/jener/Documents/Codex/2026-10-22/i-x20/work/umbrel-installer
+U=$(cd "$(dirname "$0")" && pwd)
 t=$(mktemp -d)
 head -c $((3*1024*1024)) /dev/urandom > "$t/image"
 SHA=$(sha256sum "$t/image" | cut -d' ' -f1)
@@ -32,3 +32,4 @@ ck "$(echo "$out" | grep -c POWEROFF)" 0 "bad hash: no poweroff"
 
 echo "pass=$pass fail=$fail"
 rm -rf "$t"
+[ "$fail" = 0 ]

@@ -1,0 +1,4 @@
+# Written by the scripts in windows/
+/windows/*.img
+/windows/*.json
+/windows/*.log

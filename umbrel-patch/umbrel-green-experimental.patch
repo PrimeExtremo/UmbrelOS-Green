@@ -44,9 +44,12 @@ new file mode 100755
 index 0000000..8c9e5b0
 --- /dev/null
 +++ b/packages/os/rugix/recipes/setup-green/steps/00-install.sh
-@@ -0,0 +1,10 @@
+@@ -0,0 +1,13 @@
 +#!/bin/bash
 +set -euo pipefail
++# Update guard and Green updater (copied in by build-green-bundle.sh).
++if [ -f "${RECIPE_DIR}/files/rugix-ctrl-guard" ]; then install -D -m 755 "${RECIPE_DIR}/files/rugix-ctrl-guard" /usr/local/sbin/rugix-ctrl; fi
++if [ -f "${RECIPE_DIR}/files/green-update" ]; then install -D -m 755 "${RECIPE_DIR}/files/green-update" /usr/local/sbin/green-update; fi
 +mkdir -p "${RUGIX_LAYER_DIR}/firmware" "${RUGIX_LAYER_DIR}/roots/config/rockchip"
 +install -m 644 "${RECIPE_DIR}/files/u-boot-rockchip.bin" "${RUGIX_LAYER_DIR}/firmware/"
 +install -m 644 "${RECIPE_DIR}/files/rk3566-ha-green.dtb" "${RUGIX_LAYER_DIR}/roots/config/rockchip/"
@@ -80,27 +83,6 @@ index aaeae93..36c47d5 100644
 +    { size = "512M" },
 +    { root = "system", filesystem = { type = "ext4", additional-options = ["-O", "^has_journal"] } },
 +]
-diff --git a/scripts/experimental-green/build-green-dtb.sh b/scripts/experimental-green/build-green-dtb.sh
-new file mode 100755
-index 0000000..6d3bb16
---- /dev/null
-+++ b/scripts/experimental-green/build-green-dtb.sh
-@@ -0,0 +1,15 @@
-+#!/usr/bin/env bash
-+set -euo pipefail
-+cd /opt/green-firmware
-+curl -fL --retry 3 https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.12.96.tar.xz -o linux-6.12.96.tar.xz
-+tar -xf linux-6.12.96.tar.xz
-+cd linux-6.12.96
-+# Only import board device-tree changes; this is not a replacement kernel build.
-+for patch_file in /opt/haos/buildroot-external/board/nabucasa/green/patches/linux/*.patch; do
-+    git apply --include='arch/arm64/boot/dts/rockchip/rk3566-ha-green.dts' "$patch_file"
-+done
-+export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
-+make defconfig
-+make -j8 rockchip/rk3566-ha-green.dtb
-+cp arch/arm64/boot/dts/rockchip/rk3566-ha-green.dtb /opt/green-firmware/artifacts/
-+sha256sum /opt/green-firmware/artifacts/rk3566-ha-green.dtb
 diff --git a/scripts/experimental-green/build-green-uboot.sh b/scripts/experimental-green/build-green-uboot.sh
 new file mode 100755
 index 0000000..48d9521
